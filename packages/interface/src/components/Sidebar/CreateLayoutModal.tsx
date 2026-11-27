@@ -36,11 +36,11 @@ const PRESET_ICONS = [
 	'Code'
 ];
 
-export function useCreateSpaceDialog() {
-	return dialogManager.create((props) => <CreateSpaceDialog {...props} />);
+export function useCreateLayoutDialog() {
+	return dialogManager.create((props) => <CreateLayoutDialog {...props} />);
 }
 
-function CreateSpaceDialog(props: {id: number}) {
+function CreateLayoutDialog(props: {id: number}) {
 	const dialog = useDialog(props);
 	const [selectedColor, setSelectedColor] = useState(PRESET_COLORS[0]);
 	const [selectedIcon, setSelectedIcon] = useState(PRESET_ICONS[0]);
@@ -49,12 +49,12 @@ function CreateSpaceDialog(props: {id: number}) {
 		defaultValues: {name: ''}
 	});
 
-	const createSpace = useLibraryMutation('spaces.create');
+	const createLayout = useLibraryMutation('layouts.create');
 
 	const onSubmit = form.handleSubmit(async (data) => {
 		if (!data.name?.trim()) return;
 
-		await createSpace.mutateAsync({
+		await createLayout.mutateAsync({
 			name: data.name,
 			icon: selectedIcon,
 			color: selectedColor
@@ -69,13 +69,13 @@ function CreateSpaceDialog(props: {id: number}) {
 		<Dialog
 			form={form}
 			dialog={dialog}
-			title="Create Workspace"
+			title="Create Layout"
 			onSubmit={onSubmit}
 			ctaLabel="Create"
 		>
 			<div className="space-y-4">
 				<div>
-					<Label>Workspace Name</Label>
+					<Label>Layout Name</Label>
 					<Input
 						{...form.register('name', {required: true})}
 						placeholder="e.g., Work Files, Personal Photos"

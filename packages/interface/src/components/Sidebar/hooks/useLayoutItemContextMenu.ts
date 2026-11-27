@@ -5,7 +5,7 @@ import {
 	Trash,
 	Database,
 } from "@phosphor-icons/react";
-import type { SpaceItem as SpaceItemType } from "@sd/ts-client";
+import type { LayoutItem as LayoutItemType } from "@sd/ts-client";
 import {
 	useContextMenu,
 	type ContextMenuItem,
@@ -13,33 +13,33 @@ import {
 } from "../../../hooks/useContextMenu";
 import { usePlatform } from "../../../contexts/PlatformContext";
 import { useLibraryMutation } from "../../../contexts/SpacedriveContext";
-import { isVolumeItem, isPathItem } from "./spaceItemUtils";
-import { useExplorer, getSpaceItemKeyFromRoute } from "../../../routes/explorer/context";
+import { isVolumeItem, isPathItem } from "./layoutItemUtils";
+import { useExplorer, getLayoutItemKeyFromRoute } from "../../../routes/explorer/context";
 
-interface UseSpaceItemContextMenuOptions {
-	item: SpaceItemType;
+interface UseLayoutItemContextMenuOptions {
+	item: LayoutItemType;
 	path: string | null;
-	spaceId?: string;
+	layoutId?: string;
 }
 
 /**
- * Provides context menu functionality for space items.
+ * Provides context menu functionality for layout items.
  *
  * Menu items include:
  * - Open: Navigate to the item's path
  * - Index Volume: Trigger indexing for volume items
  * - Show in Finder: Reveal file in OS file manager (Path items only)
- * - Remove from Space: Delete the item from the current space
+ * - Remove from Layout: Delete the item from the current layout
  */
-export function useSpaceItemContextMenu({
+export function useLayoutItemContextMenu({
 	item,
 	path,
-	spaceId,
-}: UseSpaceItemContextMenuOptions): ContextMenuResult {
+	layoutId,
+}: UseLayoutItemContextMenuOptions): ContextMenuResult {
 	const navigate = useNavigate();
 	const platform = usePlatform();
-	const { loadPreferencesForSpaceItem } = useExplorer();
-	const deleteItem = useLibraryMutation("spaces.delete_item");
+	const { loadPreferencesForLayoutItem } = useExplorer();
+	const deleteItem = useLibraryMutation("layouts.delete_item");
 	const indexVolume = useLibraryMutation("volumes.index");
 
 	const items: ContextMenuItem[] = [
@@ -52,8 +52,8 @@ export function useSpaceItemContextMenu({
 					const [pathname, search] = path.includes("?")
 						? [path.split("?")[0], "?" + path.split("?")[1]]
 						: [path, ""];
-					const spaceItemKey = getSpaceItemKeyFromRoute(pathname, search);
-					loadPreferencesForSpaceItem(spaceItemKey);
+					const layoutItemKey = getLayoutItemKeyFromRoute(pathname, search);
+					loadPreferencesForLayoutItem(layoutItemKey);
 					navigate(path);
 				}
 			},
@@ -65,7 +65,7 @@ export function useSpaceItemContextMenu({
 			onClick: async () => {
 				if (isVolumeItem(item.item_type)) {
 					const fingerprint =
-						(item as SpaceItemType & { fingerprint?: string })
+						(item as LayoutItemType & { fingerprint?: string })
 							.fingerprint || item.item_type.Volume.volume_id;
 
 					try {
@@ -116,7 +116,7 @@ export function useSpaceItemContextMenu({
 		{ type: "separator" },
 		{
 			icon: Trash,
-			label: "Remove from Space",
+			label: "Remove from Layout",
 			onClick: async () => {
 				try {
 					await deleteItem.mutateAsync({ item_id: item.id });
@@ -125,7 +125,7 @@ export function useSpaceItemContextMenu({
 				}
 			},
 			variant: "danger" as const,
-			condition: () => spaceId != null,
+			condition: () => layoutId != null,
 		},
 	];
 

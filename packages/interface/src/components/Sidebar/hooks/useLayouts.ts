@@ -1,42 +1,42 @@
 import {useNormalizedQuery} from '@sd/ts-client';
 import type {
 	Event,
-	SpaceLayout,
-	SpaceLayoutQueryInput,
-	SpacesListOutput,
-	SpacesListQueryInput
+	SidebarLayout,
+	SidebarLayoutQueryInput,
+	LayoutsListOutput,
+	LayoutsListQueryInput
 } from '@sd/ts-client';
 import {useQueryClient} from '@tanstack/react-query';
 import {useEffect} from 'react';
 import {useSpacedriveClient} from '../../../contexts/SpacedriveContext';
 
-export function useSpaces() {
-	return useNormalizedQuery<SpacesListQueryInput, SpacesListOutput>({
-		query: 'spaces.list',
+export function useLayouts() {
+	return useNormalizedQuery<LayoutsListQueryInput, LayoutsListOutput>({
+		query: 'layouts.list',
 		input: null, // Unit struct serializes as null, not {}
-		resourceType: 'space'
+		resourceType: 'layout'
 	});
 }
 
-export function useSpaceLayout(spaceId: string | null) {
+export function useSidebarLayout(layoutId: string | null) {
 	const client = useSpacedriveClient();
 	const queryClient = useQueryClient();
 	const libraryId = client.getCurrentLibraryId();
 
-	const query = useNormalizedQuery<SpaceLayoutQueryInput | null, SpaceLayout>(
+	const query = useNormalizedQuery<SidebarLayoutQueryInput | null, SidebarLayout>(
 		{
-			query: 'spaces.get_layout',
-			input: spaceId ? {space_id: spaceId} : null,
-			resourceType: 'space_layout',
-			resourceId: spaceId || undefined,
-			enabled: !!spaceId
+			query: 'layouts.get_sidebar',
+			input: layoutId ? {layout_id: layoutId} : null,
+			resourceType: 'sidebar_layout',
+			resourceId: layoutId || undefined,
+			enabled: !!layoutId
 		}
 	);
 
-	// Subscribe to space_item deletions to update the layout
-	// (space_item sends its own ResourceDeleted events, separate from space_layout)
+	// Subscribe to layout_item deletions to update the layout
+	// (layout_item sends its own ResourceDeleted events, separate from sidebar_layout)
 	useEffect(() => {
-		if (!spaceId || !libraryId) return;
+		if (!layoutId || !libraryId) return;
 
 		const handleEvent = (event: Event) => {
 			if (typeof event === 'string') return;
@@ -44,25 +44,25 @@ export function useSpaceLayout(spaceId: string | null) {
 			if ('ResourceDeleted' in event) {
 				const {resource_type, resource_id} = event.ResourceDeleted;
 
-				if (resource_type === 'space_item') {
+				if (resource_type === 'layout_item') {
 					console.log(
-						'[useSpaceLayout] Space item deleted, updating layout:',
+						'[useSidebarLayout] Layout item deleted, updating layout:',
 						resource_id
 					);
 
 					// Remove the item from the layout cache
 					const queryKey = [
-						'query:spaces.get_layout',
+						'query:layouts.get_sidebar',
 						libraryId,
-						{space_id: spaceId}
+						{layout_id: layoutId}
 					];
-					queryClient.setQueryData<SpaceLayout>(
+					queryClient.setQueryData<SidebarLayout>(
 						queryKey,
 						(oldData) => {
 							if (!oldData) return oldData;
 
-							const updatedSpaceItems =
-								oldData.space_items.filter(
+							const updatedLayoutItems =
+								oldData.layout_items.filter(
 									(item) => item.id !== resource_id
 								);
 
@@ -77,7 +77,7 @@ export function useSpaceLayout(spaceId: string | null) {
 
 							return {
 								...oldData,
-								space_items: updatedSpaceItems,
+								layout_items: updatedLayoutItems,
 								groups: updatedGroups
 							};
 						}
@@ -91,7 +91,7 @@ export function useSpaceLayout(spaceId: string | null) {
 		client
 			.subscribeFiltered(
 				{
-					resource_type: 'space_item',
+					resource_type: 'layout_item',
 					library_id: libraryId,
 					include_descendants: false
 				},
@@ -104,7 +104,7 @@ export function useSpaceLayout(spaceId: string | null) {
 		return () => {
 			unsubscribe?.();
 		};
-	}, [client, queryClient, spaceId, libraryId]);
+	}, [client, queryClient, layoutId, libraryId]);
 
 	return query;
 }

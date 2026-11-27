@@ -24,8 +24,8 @@ import type {
 	SearchTagsInput,
 	SearchTagsOutput,
 	SourceInfo,
-	SpaceGroup,
-	SpaceItem as SpaceItemType
+	LayoutGroup,
+	LayoutItem as LayoutItemType
 } from '@sd/ts-client';
 import {useSidebarStore} from '@sd/ts-client';
 import {CircleButton} from '@spacedrive/primitives';
@@ -44,7 +44,7 @@ import {
 import {useLibraries} from '../../hooks/useLibraries';
 import {useIsLightTheme} from '../../hooks/useTheme';
 import {
-	getSpaceItemKeyFromRoute,
+	getLayoutItemKeyFromRoute,
 	useExplorer
 } from '../../routes/explorer/context';
 import {Thumb} from '../../routes/explorer/File/Thumb';
@@ -59,14 +59,14 @@ import {
 import {sourceIcon} from '../Sources/sourceIcon';
 import {useSyncCount} from '../SyncMonitor/hooks/useSyncCount';
 import {TagDot, tagColor} from '../Tags';
-import {resolveItemMetadata} from './hooks/spaceItemUtils';
-import {useSpaceItemContextMenu} from './hooks/useSpaceItemContextMenu';
-import {useSpaceLayout, useSpaces} from './hooks/useSpaces';
+import {resolveItemMetadata} from './hooks/layoutItemUtils';
+import {useLayoutItemContextMenu} from './hooks/useLayoutItemContextMenu';
+import {useSidebarLayout, useLayouts} from './hooks/useLayouts';
 import {LibrarySwitcher} from './LibrarySwitcher';
 import {SidebarItem} from './SidebarItem';
 import {SidebarSection} from './SidebarSection';
 
-interface SpacesSidebarProps {
+interface SidebarProps {
 	isPreviewActive?: boolean;
 	presentation?: 'floating' | 'flat';
 }
@@ -103,7 +103,7 @@ function sourceRoute(
 	return `/sources/${source.id}`;
 }
 
-function isSeededDestination(item: SpaceItemType): boolean {
+function isSeededDestination(item: LayoutItemType): boolean {
 	const type = item.item_type;
 	if (typeof type === 'string') {
 		return [
@@ -120,10 +120,10 @@ function isSeededDestination(item: SpaceItemType): boolean {
 	return 'Collection' in type && type.Collection.slug === 'screenshots';
 }
 
-function StoredItem({item, spaceId}: {item: SpaceItemType; spaceId: string}) {
-	const {loadPreferencesForSpaceItem} = useExplorer();
+function StoredItem({item, layoutId}: {item: LayoutItemType; layoutId: string}) {
+	const {loadPreferencesForLayoutItem} = useExplorer();
 	const {icon, label, path} = resolveItemMetadata(item);
-	const contextMenu = useSpaceItemContextMenu({item, path, spaceId});
+	const contextMenu = useLayoutItemContextMenu({item, path, layoutId});
 	const iconNode = item.resolved_file ? (
 		<Thumb file={item.resolved_file} size={16} className="shrink-0" />
 	) : icon.type === 'image' ? (
@@ -141,8 +141,8 @@ function StoredItem({item, spaceId}: {item: SpaceItemType; spaceId: string}) {
 			onSelect={() => {
 				if (!path) return;
 				const [pathname, query] = path.split('?');
-				loadPreferencesForSpaceItem(
-					getSpaceItemKeyFromRoute(
+				loadPreferencesForLayoutItem(
+					getLayoutItemKeyFromRoute(
 						pathname,
 						query === undefined ? '' : `?${query}`
 					)
@@ -156,14 +156,14 @@ function StoredItem({item, spaceId}: {item: SpaceItemType; spaceId: string}) {
 function StoredGroup({
 	group,
 	items,
-	spaceId
+	layoutId
 }: {
-	group: SpaceGroup;
-	items: SpaceItemType[];
-	spaceId: string;
+	group: LayoutGroup;
+	items: LayoutItemType[];
+	layoutId: string;
 }) {
 	const [collapsed, setCollapsed] = useState(group.is_collapsed);
-	const updateGroup = useLibraryMutation('spaces.update_group');
+	const updateGroup = useLibraryMutation('layouts.update_group');
 
 	useEffect(() => setCollapsed(group.is_collapsed), [group.is_collapsed]);
 
@@ -182,21 +182,21 @@ function StoredGroup({
 			onToggle={toggle}
 		>
 			{items.map((item) => (
-				<StoredItem key={item.id} item={item} spaceId={spaceId} />
+				<StoredItem key={item.id} item={item} layoutId={layoutId} />
 			))}
 		</SidebarSection>
 	);
 }
 
-export function SpacesSidebar({
+export function Sidebar({
 	isPreviewActive = false,
 	presentation = 'floating'
-}: SpacesSidebarProps) {
+}: SidebarProps) {
 	const client = useSpacedriveClient();
 	const platform = usePlatform();
 	const navigate = useNavigate();
 	const location = useLocation();
-	const {loadPreferencesForSpaceItem} = useExplorer();
+	const {loadPreferencesForLayoutItem} = useExplorer();
 	const {data: libraries} = useLibraries();
 	const lightTheme = useIsLightTheme();
 	const [currentLibraryId, setCurrentLibraryId] = useState<string | null>(
@@ -205,12 +205,12 @@ export function SpacesSidebar({
 	const [isPairingOpen, setIsPairingOpen] = useState(false);
 	const {activeJobCount, hasRunningJobs} = useJobCounts();
 	const {isSyncing} = useSyncCount();
-	const {currentSpaceId, setCurrentSpace} = useSidebarStore();
-	const {data: spacesData} = useSpaces();
-	const spaces = spacesData?.spaces;
-	const currentSpace =
-		spaces?.find((space) => space.id === currentSpaceId) ?? spaces?.[0];
-	const {data: layout} = useSpaceLayout(currentSpace?.id ?? null);
+	const {currentLayoutId, setCurrentLayout} = useSidebarStore();
+	const {data: layoutsData} = useLayouts();
+	const layouts = layoutsData?.layouts;
+	const currentLayout =
+		layouts?.find((layout) => layout.id === currentLayoutId) ?? layouts?.[0];
+	const {data: layout} = useSidebarLayout(currentLayout?.id ?? null);
 
 	const {data: systemFoldersData} = useLibraryQuery({
 		type: 'paths.system_folders',
@@ -291,10 +291,10 @@ export function SpacesSidebar({
 	}, [client, currentLibraryId, libraries, platform]);
 
 	useEffect(() => {
-		if (currentSpace && currentSpace.id !== currentSpaceId) {
-			setCurrentSpace(currentSpace.id);
+		if (currentLayout && currentLayout.id !== currentLayoutId) {
+			setCurrentLayout(currentLayout.id);
 		}
-	}, [currentSpace, currentSpaceId, setCurrentSpace]);
+	}, [currentLayout, currentLayoutId, setCurrentLayout]);
 
 	const switchLibrary = (libraryId: string) => {
 		if (platform.setCurrentLibraryId) {
@@ -329,7 +329,7 @@ export function SpacesSidebar({
 		(source) => source.id !== photoSource?.id
 	);
 	const customRootItems =
-		layout?.space_items.filter((item) => !isSeededDestination(item)) ?? [];
+		layout?.layout_items.filter((item) => !isSeededDestination(item)) ?? [];
 	const customGroups =
 		layout?.groups.filter(
 			({group, items}) =>
@@ -373,10 +373,10 @@ export function SpacesSidebar({
 					<LibrarySwitcher
 						libraries={libraries}
 						currentLibraryId={currentLibraryId}
-						spaces={spaces}
-						currentSpace={currentSpace}
+						layouts={layouts}
+						currentLayout={currentLayout}
 						onLibrarySwitch={switchLibrary}
-						onSpaceSwitch={setCurrentSpace}
+						onLayoutSwitch={setCurrentLayout}
 						onManageStorage={() => navigate('/sources')}
 						onPairDevice={() => setIsPairingOpen(true)}
 						onOpenSettings={() => openSettings('library')}
@@ -465,8 +465,8 @@ export function SpacesSidebar({
 											href={href}
 											title={folder.path}
 											onSelect={() =>
-												loadPreferencesForSpaceItem(
-													getSpaceItemKeyFromRoute(
+												loadPreferencesForLayoutItem(
+													getLayoutItemKeyFromRoute(
 														href.split('?')[0],
 														`?${href.split('?')[1]}`
 													)
@@ -533,8 +533,8 @@ export function SpacesSidebar({
 											onSelect={() => {
 												const [pathname, query] =
 													href.split('?');
-												loadPreferencesForSpaceItem(
-													getSpaceItemKeyFromRoute(
+												loadPreferencesForLayoutItem(
+													getLayoutItemKeyFromRoute(
 														pathname,
 														query === undefined
 															? ''
@@ -566,8 +566,8 @@ export function SpacesSidebar({
 											href={href}
 											title={tag.path}
 											onSelect={() =>
-												loadPreferencesForSpaceItem(
-													getSpaceItemKeyFromRoute(
+												loadPreferencesForLayoutItem(
+													getLayoutItemKeyFromRoute(
 														href,
 														''
 													)
@@ -594,25 +594,25 @@ export function SpacesSidebar({
 							</SidebarSection>
 						)}
 
-						{currentSpace && customRootItems.length > 0 && (
+						{currentLayout && customRootItems.length > 0 && (
 							<SidebarSection title="Pinned">
 								{customRootItems.map((item) => (
 									<StoredItem
 										key={item.id}
 										item={item}
-										spaceId={currentSpace.id}
+										layoutId={currentLayout.id}
 									/>
 								))}
 							</SidebarSection>
 						)}
 
-						{currentSpace &&
+						{currentLayout &&
 							customGroups.map(({group, items}) => (
 								<StoredGroup
 									key={group.id}
 									group={group}
 									items={items}
-									spaceId={currentSpace.id}
+									layoutId={currentLayout.id}
 								/>
 							))}
 					</div>

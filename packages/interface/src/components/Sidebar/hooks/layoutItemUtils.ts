@@ -12,7 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import { Folder } from "@sd/assets/icons";
 import type {
-	SpaceItem as SpaceItemType,
+	LayoutItem as LayoutItemType,
 	ItemType,
 	File,
 	SdPath,
@@ -24,7 +24,7 @@ export type IconData =
 	| { type: "component"; icon: Icon }
 	| { type: "image"; icon: string };
 
-// Metadata resolved for a space item
+// Metadata resolved for a layout item
 export interface ItemMetadata {
 	icon: IconData;
 	label: string;
@@ -189,9 +189,9 @@ export interface ResolveMetadataOptions {
 	customLabel?: string;
 }
 
-// Resolve all metadata for a space item in one call
+// Resolve all metadata for a layout item in one call
 export function resolveItemMetadata(
-	item: SpaceItemType,
+	item: LayoutItemType,
 	options: ResolveMetadataOptions = {},
 ): ItemMetadata {
 	const { volumeData, customIcon, customLabel } = options;

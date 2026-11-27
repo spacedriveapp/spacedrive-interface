@@ -1,7 +1,7 @@
 import React from "react";
 import { Image } from "react-native";
 import { useRouter } from "expo-router";
-import type { SpaceItem as SpaceItemType, ItemType, SdPath } from "@sd/ts-client";
+import type { LayoutItem as LayoutItemType, ItemType, SdPath } from "@sd/ts-client";
 import { SettingsLink } from "../../../components/primitive";
 import FolderIcon from "@sd/assets/icons/Folder.webp";
 import { MagnifyingGlass, Clock, Heart, Folders, HardDrive, Tag } from "phosphor-react-native";
@@ -137,14 +137,14 @@ function getItemNavigation(itemType: ItemType): { pathname: string; params?: any
 	return null;
 }
 
-interface SpaceItemProps {
-	item: SpaceItemType;
+interface LayoutItemProps {
+	item: LayoutItemType;
 }
 
-export function SpaceItem({ item }: SpaceItemProps) {
+export function LayoutItem({ item }: LayoutItemProps) {
 	const router = useRouter();
 
-	// Normal space item
+	// Normal layout item
 	const itemType = item.item_type;
 	const icon = getItemIcon(itemType);
 	const label = getItemLabel(itemType, item.resolved_file);

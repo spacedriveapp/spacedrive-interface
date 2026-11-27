@@ -1,18 +1,18 @@
 import React, { useState } from "react";
 import { View, Text, Pressable } from "react-native";
-import type { SpaceGroup, SpaceItem } from "@sd/ts-client";
+import type { LayoutGroup, LayoutItem } from "@sd/ts-client";
 import { SettingsGroup } from "../../../components/primitive";
-import { SpaceItem as SpaceItemComponent } from "./SpaceItem";
+import { LayoutItem as LayoutItemComponent } from "./LayoutItem";
 import { DevicesGroup } from "./DevicesGroup";
 import { VolumesGroup } from "./VolumesGroup";
 import { CaretDown, CaretRight } from "phosphor-react-native";
 
-interface SpaceGroupProps {
-	group: SpaceGroup;
-	items: SpaceItem[];
+interface LayoutGroupProps {
+	group: LayoutGroup;
+	items: LayoutItem[];
 }
 
-export function SpaceGroupComponent({ group, items }: SpaceGroupProps) {
+export function LayoutGroupComponent({ group, items }: LayoutGroupProps) {
 	const [isCollapsed, setIsCollapsed] = useState(group.is_collapsed ?? false);
 
 	const handleToggle = () => {
@@ -57,7 +57,7 @@ export function SpaceGroupComponent({ group, items }: SpaceGroupProps) {
 					{items
 						.filter((item) => item.item_type !== "Overview")
 						.map((item) => (
-							<SpaceItemComponent key={item.id} item={item} />
+							<LayoutItemComponent key={item.id} item={item} />
 						))}
 				</SettingsGroup>
 			)}

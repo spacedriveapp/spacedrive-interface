@@ -1,4 +1,4 @@
-// Space item utilities
+// Layout item utilities
 export {
 	isOverviewItem,
 	isRecentsItem,
@@ -11,9 +11,9 @@ export {
 	type IconData,
 	type ItemMetadata,
 	type ResolveMetadataOptions
-} from './spaceItemUtils';
+} from './layoutItemUtils';
 
-export {useSpaceItemContextMenu} from './useSpaceItemContextMenu';
+export {useLayoutItemContextMenu} from './useLayoutItemContextMenu';
 
-// Space data hooks
-export {useSpaces, useSpaceLayout} from './useSpaces';
+// Layout data hooks
+export {useLayouts, useSidebarLayout} from './useLayouts';

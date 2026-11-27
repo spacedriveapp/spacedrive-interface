@@ -6,19 +6,19 @@ import {
 	HardDrives,
 	Plus
 } from '@phosphor-icons/react';
-import type {LibraryInfo, Space} from '@sd/ts-client';
+import type {LibraryInfo, Layout} from '@sd/ts-client';
 import {DropdownMenu, SelectPill} from '@spacedrive/primitives';
 import clsx from 'clsx';
 import {useCreateLibraryDialog} from '../modals/CreateLibraryModal';
-import {useCreateSpaceDialog} from './CreateSpaceModal';
+import {useCreateLayoutDialog} from './CreateLayoutModal';
 
 interface LibrarySwitcherProps {
 	libraries: LibraryInfo[] | undefined;
 	currentLibraryId: string | null;
-	spaces: Space[] | undefined;
-	currentSpace: Space | undefined;
+	layouts: Layout[] | undefined;
+	currentLayout: Layout | undefined;
 	onLibrarySwitch: (libraryId: string) => void;
-	onSpaceSwitch: (spaceId: string) => void;
+	onLayoutSwitch: (layoutId: string) => void;
 	onManageStorage: () => void;
 	onPairDevice: () => void;
 	onOpenSettings: () => void;
@@ -27,10 +27,10 @@ interface LibrarySwitcherProps {
 export function LibrarySwitcher({
 	libraries,
 	currentLibraryId,
-	spaces,
-	currentSpace,
+	layouts,
+	currentLayout,
 	onLibrarySwitch,
-	onSpaceSwitch,
+	onLayoutSwitch,
 	onManageStorage,
 	onPairDevice,
 	onOpenSettings
@@ -38,8 +38,8 @@ export function LibrarySwitcher({
 	const currentLibrary = libraries?.find(
 		(library) => library.id === currentLibraryId
 	);
-	const hasMultipleSpaces = (spaces?.length ?? 0) > 1;
-	const createWorkspace = useCreateSpaceDialog;
+	const hasMultipleLayouts = (layouts?.length ?? 0) > 1;
+	const createLayout = useCreateLayoutDialog;
 
 	return (
 		<DropdownMenu.Root>
@@ -73,26 +73,26 @@ export function LibrarySwitcher({
 					</DropdownMenu.Item>
 				))}
 
-				{hasMultipleSpaces && (
+				{hasMultipleLayouts && (
 					<>
 						<DropdownMenu.Separator className="border-sidebar-line my-1" />
 						<div className="text-sidebar-ink-faint px-2 py-1 text-[10px] font-semibold uppercase tracking-wide">
-							Workspaces
+							Layouts
 						</div>
-						{spaces?.map((space) => (
+						{layouts?.map((layout) => (
 							<DropdownMenu.Item
-								key={space.id}
-								onClick={() => onSpaceSwitch(space.id)}
+								key={layout.id}
+								onClick={() => onLayoutSwitch(layout.id)}
 								className="text-sidebar-ink-dull hover:bg-sidebar-box hover:text-sidebar-ink flex items-center gap-2 rounded-md px-2 py-1.5 text-sm"
 							>
 								<span
 									className="size-2 rounded-full"
-									style={{backgroundColor: space.color}}
+									style={{backgroundColor: layout.color}}
 								/>
 								<span className="min-w-0 flex-1 truncate">
-									{space.name}
+									{layout.name}
 								</span>
-								{space.id === currentSpace?.id && (
+								{layout.id === currentLayout?.id && (
 									<Check size={14} weight="bold" />
 								)}
 							</DropdownMenu.Item>
@@ -130,11 +130,11 @@ export function LibrarySwitcher({
 					New Library
 				</DropdownMenu.Item>
 				<DropdownMenu.Item
-					onClick={() => createWorkspace()}
+					onClick={() => createLayout()}
 					className="text-sidebar-ink-dull hover:bg-sidebar-box hover:text-sidebar-ink flex items-center gap-2 rounded-md px-2 py-1.5 text-sm"
 				>
 					<Plus size={16} weight="bold" />
-					New Workspace
+					New Layout
 				</DropdownMenu.Item>
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
