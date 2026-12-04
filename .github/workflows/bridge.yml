@@ -1,0 +1,118 @@
+# Runs the ts-client bridge suites against a real sd-daemon. The binaries come
+# from the rolling nightly prerelease of spacedriveapp/spacedrive. A manual run
+# can name a spacedrive ref instead, which builds sd-daemon and sd-cli from it,
+# for when a change has landed there that nightly has not picked up yet.
+name: Bridge
+
+on:
+  pull_request:
+    paths:
+      - 'packages/ts-client/**'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/bridge.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'packages/ts-client/**'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/bridge.yml'
+  workflow_dispatch:
+    inputs:
+      spacedrive_ref:
+        description: 'Build sd-daemon and sd-cli from this spacedriveapp/spacedrive ref instead of using nightly'
+        required: false
+        default: ''
+
+concurrency:
+  group: bridge-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  bridge:
+    name: Bridge suites
+    # The nightly Linux binaries are built on 22.04, so its glibc is the floor.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Pick a directory for suite roots
+        run: echo "SD_BRIDGE_TMPDIR=$RUNNER_TEMP/bridge-roots" >> "$GITHUB_ENV"
+
+      - name: Download nightly sd-daemon and sd-cli
+        if: ${{ !inputs.spacedrive_ref }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="$RUNNER_TEMP/sd-bin"
+          mkdir -p "$dir"
+          cd "$dir"
+          gh release download nightly --repo spacedriveapp/spacedrive \
+            --pattern 'sd-linux-x86_64' --pattern 'sd-linux-x86_64.sha256' \
+            --pattern 'sd-daemon-linux-x86_64' --pattern 'sd-daemon-linux-x86_64.sha256' \
+            --pattern 'nightly.sha'
+          sha256sum -c sd-linux-x86_64.sha256 sd-daemon-linux-x86_64.sha256
+          chmod +x sd-linux-x86_64 sd-daemon-linux-x86_64
+          echo "spacedrive nightly at $(cat nightly.sha)"
+          ./sd-daemon-linux-x86_64 --version
+          echo "SD_BIN_DIR=$dir" >> "$GITHUB_ENV"
+
+      - name: Checkout spacedrive at ${{ inputs.spacedrive_ref }}
+        if: ${{ inputs.spacedrive_ref }}
+        uses: actions/checkout@v4
+        with:
+          repository: spacedriveapp/spacedrive
+          ref: ${{ inputs.spacedrive_ref }}
+          path: spacedrive-src
+
+      - name: Install the pinned Rust toolchain and build dependencies
+        if: ${{ inputs.spacedrive_ref }}
+        working-directory: spacedrive-src
+        run: |
+          rustup toolchain install
+          rustc --version
+          # The runner's preinstalled libunwind blocks libgstreamer1.0-dev,
+          # which setup.sh installs; spacedrive's nightly does the same.
+          sudo apt-get remove libunwind-* || true
+          ./scripts/setup.sh
+
+      - name: Cache cargo
+        if: ${{ inputs.spacedrive_ref }}
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: spacedrive-src
+          shared-key: bridge-sd-bins
+
+      - name: Build sd-daemon and sd-cli
+        if: ${{ inputs.spacedrive_ref }}
+        working-directory: spacedrive-src
+        run: |
+          cargo build --release --locked -p sd-cli -p sd-core --bin sd-cli --bin sd-daemon
+          echo "SD_DAEMON_BIN=$PWD/target/release/sd-daemon" >> "$GITHUB_ENV"
+          echo "SD_CLI_BIN=$PWD/target/release/sd-cli" >> "$GITHUB_ENV"
+
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run bridge suites
+        working-directory: packages/ts-client
+        run: bun run test:bridge
+
+      - name: Upload daemon logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bridge-daemon-logs
+          path: |
+            ${{ env.SD_BRIDGE_TMPDIR }}/*/data/daemon.out.log
+            ${{ env.SD_BRIDGE_TMPDIR }}/*/data/instances/*/logs/
+          if-no-files-found: ignore

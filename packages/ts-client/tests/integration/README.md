@@ -1,278 +1,110 @@
-# TypeScript Integration Tests with Rust Bridge
+# ts-client bridge tests
 
-This directory contains end-to-end integration tests that bridge Rust and TypeScript, enabling real testing of TypeScript React hooks (`useNormalizedQuery`) against an actual Spacedrive daemon with indexed files.
+These suites run the ts-client and its React hooks against a real Spacedrive
+daemon. Each one reads a bridge config, connects over TCP, and checks what the
+daemon returns and the events it sends after the suite changes files on disk.
 
 ## Architecture
 
-The testing bridge works as follows:
+The runner in `harness/` replaces the Rust test harness these suites started
+with. For each suite it:
 
-1. **Rust Test Harness** (`core/tests/typescript_bridge_test.rs`)
-   - Sets up a real Spacedrive daemon with RPC server
-   - Tracks a test directory as a source and waits for its walk
-   - Writes connection config to JSON file
-   - Spawns `bun test` to run TypeScript tests
-   - Validates TypeScript test exit code
+1. Creates a temporary root and starts `sd-daemon` on a data directory inside
+   it, as a named instance so it gets its own port and never touches a daemon
+   on 6969. Default sources stay off.
+2. Creates a library with `sd-cli library create` and reads the device slug
+   from `sd-cli status`.
+3. Writes the suite's fixture tree into the root, tracks it with `sd-cli
+   sources track` and waits for the walk to finish. The search suite also
+   browses a second directory, which no source tracks, until the listing
+   answers with every file. The bulk moves suite waits for content
+   identification as well.
+4. Writes the bridge config and runs `bun test --config bunfig.toml <suite>`
+   with `BRIDGE_CONFIG_PATH` pointing at it.
+5. Stops the daemon with SIGTERM and removes the root. A failed suite keeps its
+   root and prints the end of the daemon log.
 
-2. **Bridge Configuration** (JSON passed via `BRIDGE_CONFIG_PATH`)
-   - `socket_addr`: TCP address of daemon (e.g., "127.0.0.1:41234")
-   - `library_id`: UUID of test library
-   - `source_path`: Physical filesystem path to the tracked source
-   - `test_data_path`: Temporary directory for test data
+`harness/suites.ts` holds each suite's fixtures and config file name.
 
-3. **TypeScript Test** (e.g., `useNormalizedQuery.test.ts`)
-   - Reads bridge config from environment variable
-   - Connects to daemon via `TcpSocketTransport`
-   - Uses React Testing Library to test hooks
-   - Performs filesystem operations (move, rename)
-   - Asserts cache updates correctly via WebSocket events
+### Bridge config
 
-## Running the Tests
+| Key | Meaning |
+| --- | --- |
+| `socket_addr` | TCP address of the daemon, such as `127.0.0.1:7164` |
+| `rpc_secret` | The secret the daemon wrote to `rpc.secret` |
+| `library_id` | The suite's library |
+| `device_slug` | The daemon's device slug, which physical paths are addressed by |
+| `source_path` | The tracked source root (not in the browse streaming config) |
+| `browsed_dir_path` | A directory no source tracks (search and browse streaming) |
+| `test_data_path` | The suite's temporary root |
 
-### Setup (First Time Only)
+## Running the tests
 
-Make sure dependencies are installed:
+You need `sd-daemon` and `sd-cli` from one spacedriveapp/spacedrive build.
+Download them from the `nightly` prerelease, or build them there with
+`cargo build --release --bin sd-daemon --bin sd-cli`.
 
 ```bash
-# From workspace root
 bun install
+
+cd packages/ts-client
+SD_BIN_DIR=/path/to/spacedrive/target/release bun run test:bridge
 ```
 
-This installs:
+`SD_BIN_DIR` finds the binaries under their cargo names (`sd-daemon`,
+`sd-cli`) or their release asset names (`sd-daemon-linux-x86_64`,
+`sd-linux-x86_64`). `SD_DAEMON_BIN` and `SD_CLI_BIN` name them directly.
 
-- `happy-dom` + `@happy-dom/global-registrator` - Fast, lightweight DOM environment (5-10x faster than jsdom)
-- `@testing-library/react` - React hook testing utilities
-- `@tanstack/react-query` - Query cache management
-- All other required dependencies
-
-### Full End-to-End Test (Rust → TypeScript)
+Run some suites by name, and list the names with `--list`:
 
 ```bash
-cd core
-cargo test --package sd-core --test typescript_bridge_test -- --nocapture
+bun run test:bridge search browse-streaming
+bun run test:bridge --list
 ```
 
-This will:
+| Variable | Effect |
+| --- | --- |
+| `SD_BRIDGE_TMPDIR` | Where suite roots go. Defaults to the system temp directory, or `~/.sd-bridge-tests` on macOS, where the temp directory gets no file events. |
+| `SD_BRIDGE_KEEP=1` | Keep the roots of suites that pass. |
 
-- Build Rust code
-- Start daemon with test data
-- Run TypeScript tests via Bun
-- Display output from both Rust and TypeScript
-- Fail if either side fails
-
-### TypeScript Tests Only (Manual)
-
-If you need to debug the TypeScript side independently:
+To run one suite against a daemon you started yourself, write a bridge config
+by hand and run `bun test` with `BRIDGE_CONFIG_PATH` set:
 
 ```bash
-# Terminal 1: Start a daemon manually
-cd core
-cargo run --bin sd-daemon
-
-# Terminal 2: Run TypeScript tests with manual config
-export BRIDGE_CONFIG_PATH=/path/to/bridge/config.json
-bun test packages/ts-client/tests/integration/useNormalizedQuery.test.ts
+BRIDGE_CONFIG_PATH=/path/to/config.json \
+	bun test --config packages/ts-client/tests/integration/bunfig.toml \
+	packages/ts-client/tests/integration/search.test.ts
 ```
 
-## Test Scenarios
+CI runs every suite in `.github/workflows/bridge.yml` against the nightly
+binaries. A manual run of that workflow can name a spacedrive ref, which builds
+the binaries from that ref instead.
 
-### File Move Test (`useNormalizedQuery.test.ts`)
+## Suites
 
-Tests that `useNormalizedQuery` correctly updates cache when files move between folders:
+| Name | File | What it checks |
+| --- | --- | --- |
+| `file-moves` | `useNormalizedQuery.test.ts` | A file moved between two folders leaves one listing and joins the other with the same UUID. |
+| `folder-rename` | `useNormalizedQuery.folder-rename.test.ts` | A renamed folder replaces the old name in its parent's listing and keeps its UUID. |
+| `bulk-moves` | `useNormalizedQuery.bulk-moves.test.ts` | Twenty files moved out of a subfolder reach the root listing once each, with their ids and paths updated, and leave the subfolder's listing. |
+| `file-delete` | `useNormalizedQuery.file-delete.test.ts` | Three deleted files leave the folder's listing by name and by id. |
+| `search` | `search.test.ts` | `search.files` finds files across the library, under a source path, and in a browsed directory, with and without type filters. |
+| `browse-streaming` | `browse-streaming.test.ts` | Browsing an untracked directory streams its files as events, and the event buffer replays them to a late subscriber. |
 
-1. Query `folder_a` directory listing
-2. Query `folder_b` directory listing
-3. Move `file1.txt` from `folder_a` to `folder_b` (filesystem operation)
-4. Wait for watcher to detect change
-5. Assert `file1` removed from `folder_a` cache
-6. Assert `file1` added to `folder_b` cache with same UUID (move detection)
+The `useNormalizedQuery` suites sleep a few seconds after changing files,
+because the watcher batches changes before it emits events.
 
-### Folder Rename Test (`useNormalizedQuery.folder-rename.test.ts`)
+## DOM environment
 
-Tests that `useNormalizedQuery` correctly updates cache when folders are renamed:
-
-1. Query root directory listing (contains `original_folder`)
-2. Rename `original_folder` to `renamed_folder` (filesystem operation)
-3. Wait for watcher to detect change
-4. Assert `original_folder` removed from cache
-5. Assert `renamed_folder` appears in cache with same UUID (identity preserved)
-
-## Test Environment Setup
-
-The integration tests use a DOM environment provided by **Happy DOM** (not jsdom) to support React Testing Library. Happy DOM is:
-
-- **5-10x faster** than jsdom for React hook tests
-- **Lighter weight** - optimized specifically for testing
-- **Easier to configure** - one-liner setup with automatic global registration
-
-### How It Works
-
-- **`setup.ts`** - Imports `@happy-dom/global-registrator` and registers DOM globals
-  ```typescript
-  import { GlobalRegistrator } from "@happy-dom/global-registrator";
-  GlobalRegistrator.register();
-  ```
-- **Test files** - Import `./setup` as the first line to initialize DOM before React imports
-- **Cleanup** - Each test calls `cleanup()` from `@testing-library/react` after tests
-
-This provides `document`, `window`, `HTMLElement`, and all other browser globals needed by React hooks.
-
-## How It Works
-
-### Daemon Setup (Rust Side)
-
-The `IndexingHarnessBuilder` has been extended with `.enable_daemon()`:
-
-```rust
-let harness = IndexingHarnessBuilder::new("test_name")
-    .enable_daemon()  // Starts RPC server on random port
-    .build()
-    .await?;
-
-let socket_addr = harness.daemon_socket_addr().unwrap();
-// socket_addr = "127.0.0.1:41234" (random available port)
-```
-
-The daemon runs in a background task, sharing the same `Core` instance with the test harness.
-
-### TypeScript Connection
-
-```typescript
-import { SpacedriveClient } from "@sd/ts-client";
-
-// Read config from Rust bridge
-const bridgeConfig = JSON.parse(await readFile(process.env.BRIDGE_CONFIG_PATH));
-
-// Connect via TCP
-const client = SpacedriveClient.fromTcpSocket(bridgeConfig.socket_addr);
-
-// Set library context
-await client.setLibrary(bridgeConfig.library_id);
-
-// Now use hooks normally!
-const { data } = useNormalizedQuery({
-  query: "files.directory_listing",
-	input: { path: { Physical: { path: "/some/path" } } },
-	resourceType: "file",
-	// ...
-});
-```
-
-### Event Flow
-
-```
-Filesystem Change (rename/move)
-    ↓
-Watcher Detection (Rust)
-    ↓
-Indexing Update (Database)
-    ↓
-ResourceChanged Event (WebSocket)
-    ↓
-SubscriptionManager Filters (TypeScript)
-    ↓
-useNormalizedQuery Event Handler
-    ↓
-Cache Update (TanStack Query)
-    ↓
-React Re-render (Hooks)
-```
-
-## Benefits
-
-1. **True End-to-End Testing**: Tests the entire stack from filesystem to React hooks
-2. **Real Watcher Integration**: Tests actual file system watcher behavior, not mocks
-3. **Cross-Language Validation**: Ensures Rust and TypeScript stay in sync
-4. **Regression Detection**: Catches breaking changes in event emission, caching, or filtering
-5. **Documentation by Example**: Tests serve as living examples of how the system works
-
-## Adding New Tests
-
-1. Create a new test in `typescript_bridge_test.rs`:
-
-```rust
-#[tokio::test]
-async fn test_typescript_my_new_feature() -> anyhow::Result<()> {
-    let harness = IndexingHarnessBuilder::new("my_test")
-        .enable_daemon()
-        .build()
-        .await?;
-
-    // Set up test data
-    let source = harness.create_test_dir("test").await?;
-    source.write_file("test.txt", "content").await?;
-
-    source.track().await?;
-
-    // Write bridge config (see other tests for example)
-    let bridge_config = TestBridgeConfig { /* ... */ };
-    // ...
-
-    // Spawn TypeScript test
-    let output = tokio::process::Command::new("bun")
-        .arg("test")
-        .arg("packages/ts-client/tests/integration/my-feature.test.ts")
-        .env("BRIDGE_CONFIG_PATH", config_path.to_str().unwrap())
-        .output()
-        .await?;
-
-    assert!(output.status.success());
-    Ok(())
-}
-```
-
-2. Create corresponding TypeScript test:
-
-```typescript
-import { SpacedriveClient } from "@sd/ts-client";
-import { renderHook } from "@testing-library/react";
-
-test("my feature works", async () => {
-    const bridgeConfig = JSON.parse(/* read from env */);
-    const client = SpacedriveClient.fromTcpSocket(bridgeConfig.socket_addr);
-
-    // Test your feature!
-    const { result } = renderHook(() => useMyFeature(...));
-    // ...
-});
-```
+The hook suites import `./setup` first. It registers Happy DOM's globals so
+React Testing Library can render hooks, and it silences React's act() warning,
+which daemon events trigger by design.
 
 ## Debugging
 
-### Enable Debug Logging
-
-```bash
-# Rust side
-RUST_LOG=debug cargo test typescript_bridge -- --nocapture
-
-# TypeScript side (in test file)
-const query = useNormalizedQuery({
-    // ...
-    debug: true,  // Enables console.log for event processing
-});
-```
-
-### Common Issues
-
-**"Connection refused"**: Daemon didn't start or took too long. Increase sleep duration in Rust test.
-
-**"No events received"**: Watcher may be disabled or buffering. Check:
-
-- Watcher is enabled in harness (default)
-- Wait time is sufficient (8+ seconds for folder renames due to buffering)
-- Path is correct and indexing completed
-
-**"Cache not updating"**: Check:
-
-- Event subscription filter matches query scope
-- Resource type matches ("file", "volume", etc.)
-- pathScope is set correctly for file queries
-
-## Future Enhancements
-
-- [ ] Add tests for batch operations
-- [ ] Test error handling and retry logic
-- [ ] Test network interruption scenarios
-- [ ] Add performance benchmarks
-- [ ] Test concurrent operations
-- [ ] Add tests for content identification events
-- [ ] Test tag/label updates
+- Pass `debug: true` to `useNormalizedQuery` to log each event it handles.
+- Set `SD_BRIDGE_KEEP=1` and read the daemon logs under
+  `<root>/data/instances/<instance>/logs/` and `<root>/data/daemon.out.log`.
+- No events usually means the walk had not finished, the subscription's path
+  scope does not match the listing's path, or the wait after the change was too
+  short.
