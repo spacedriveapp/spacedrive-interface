@@ -16,10 +16,10 @@ import {
 import fixtures from "../../__fixtures__/backend_events.json";
 
 describe("useNormalizedQuery - Event Replay Tests", () => {
-	let queryClient: QueryClient;
+	let _queryClient: QueryClient;
 
 	beforeEach(() => {
-		queryClient = new QueryClient({
+		_queryClient = new QueryClient({
 			defaultOptions: {
 				queries: { retry: false, gcTime: Infinity },
 			},

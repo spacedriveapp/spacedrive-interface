@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import type { SelectoEvents } from "react-selecto";
 import type { File } from "@sd/ts-client";
 import { useSelection } from "../../SelectionContext";
@@ -10,7 +10,7 @@ interface UseDragSelectionProps {
 }
 
 export function useDragSelection({ files, scrollRef }: UseDragSelectionProps) {
-	const { setSelectedFiles, selectedFiles } = useSelection();
+	const { setSelectedFiles } = useSelection();
 
 	/**
 	 * Get file objects from selected DOM elements

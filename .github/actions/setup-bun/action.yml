@@ -18,4 +18,4 @@ runs:
       env:
         NODE_ENV: debug
         GITHUB_TOKEN: ${{ inputs.token }}
-      run: bun install
+      run: bun install --frozen-lockfile

@@ -1,0 +1,19 @@
+node_modules/
+dist/
+!.github/actions/*/dist/
+target/
+*.tsbuildinfo
+.eslintcache
+.env
+.env*.local
+.DS_Store
+*.log
+
+# The spacedrive checkout scripts/core.sh keeps for sidecar builds
+/.spacedrive-core/
+
+# Copied from that checkout by apps/tauri/scripts/ensure-daemon-sidecar.sh
+/apps/tauri/src-tauri/extensions/
+
+apps/.deps
+apps/mobile/.deps

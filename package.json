@@ -1,25 +1,30 @@
 {
-  "name": "spacedrive",
+  "name": "spacedrive-interface",
   "private": true,
   "scripts": {
     "preinstall": "npx only-allow bun",
-    "typecheck": "bun run --filter @sd/tauri typecheck"
+    "typecheck": "bun run --filter @sd/tauri typecheck",
+    "lint": "eslint .",
+    "test": "bun run --filter @sd/interface --filter @sd/ts-client test",
+    "core:rev": "bash scripts/core.sh rev"
   },
   "devDependencies": {
-    "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3",
     "@babel/plugin-syntax-import-assertions": "^7.24.0",
     "@cspell/dict-rust": "^4.0.2",
     "@cspell/dict-typescript": "^3.1.2",
     "@ianvs/prettier-plugin-sort-imports": "^4.3.1",
     "@taplo/cli": "^0.7.0",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
     "cspell": "^8.6.0",
+    "eslint": "^9",
+    "eslint-plugin-react-hooks": "^5",
+    "globals": "^15",
     "node-gyp": "^12.1.0",
     "prettier": "^3.3.3",
     "prettier-plugin-tailwindcss": "^0.6.6",
-    "turbo": "^1.12.5",
-    "turbo-ignore": "^1.12.5",
     "typescript": "^5.6.2",
+    "typescript-eslint": "^8",
     "vite": "^5.4.9"
   },
   "engines": {
@@ -46,7 +51,6 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "scripts",
     ".github/actions/*"
   ],
   "dependencies": {

@@ -1,0 +1,78 @@
+[workspace]
+members = [
+	"apps/mobile/modules/sd-mobile-core/core",
+	"apps/tauri/crates/*",
+	"apps/tauri/sd-tauri-core",
+	"apps/tauri/src-tauri",
+]
+# The mobile core links all of sd-core, so plain cargo commands skip it; build
+# it with `-p sd-mobile-core` or through the mobile app's scripts.
+default-members = [
+	"apps/tauri/crates/*",
+	"apps/tauri/sd-tauri-core",
+	"apps/tauri/src-tauri",
+]
+resolver = "2"
+
+[workspace.package]
+edition      = "2021"
+license      = "Apache-2.0"
+repository   = "https://github.com/spacedriveapp/spacedrive-interface"
+rust-version = "1.95"
+
+[workspace.dependencies]
+# Crates from spacedriveapp/spacedrive. Every git dependency on that repo uses
+# the same rev, and scripts/core-rev.sh reads it from here to build the daemon
+# and CLI sidecars from the matching commit. Move them together.
+sd-core         = { git = "https://github.com/spacedriveapp/spacedrive", rev = "723724bdb615b0094f231ae44bffe67722555f47", default-features = false }
+sd-extension-ui = { git = "https://github.com/spacedriveapp/spacedrive", rev = "723724bdb615b0094f231ae44bffe67722555f47" }
+sd-pvcache      = { git = "https://github.com/spacedriveapp/spacedrive", rev = "723724bdb615b0094f231ae44bffe67722555f47" }
+sd-sidecar-path = { git = "https://github.com/spacedriveapp/spacedrive", rev = "723724bdb615b0094f231ae44bffe67722555f47" }
+sd-utils        = { git = "https://github.com/spacedriveapp/spacedrive", rev = "723724bdb615b0094f231ae44bffe67722555f47" }
+
+anyhow             = "1.0.94"
+image              = "0.25.5"
+libc               = "0.2.169"
+serde              = "1.0.216"
+serde_json         = "1.0.133"
+tempfile           = "3.14.0"
+tokio              = "1.42.0"
+tracing            = "0.1.41"
+tracing-subscriber = "0.3.19"
+uuid               = "1.10"
+
+[profile.dev]
+codegen-units   = 256
+debug           = 0
+incremental     = true
+lto             = false
+opt-level       = 0
+split-debuginfo = "unpacked"
+strip           = "none"
+
+[profile.dev.build-override]
+opt-level = 3
+
+# Dependencies (sd-core included) stay optimized in dev so the app is usable.
+[profile.dev.package."*"]
+incremental = false
+opt-level   = 3
+
+[profile.release]
+codegen-units = 1
+lto           = true
+opt-level     = "s"
+panic         = "unwind"
+strip         = true
+
+[profile.mobile-dev]
+inherits      = "release"
+codegen-units = 16
+lto           = false
+opt-level     = 2
+strip         = true
+
+# sd-core's smb-server pulls rc4, which spacedrive replaces with a dependency
+# free shim; see the same patch in spacedrive's Cargo.toml.
+[patch.crates-io]
+rc4 = { git = "https://github.com/spacedriveapp/spacedrive", rev = "723724bdb615b0094f231ae44bffe67722555f47" }

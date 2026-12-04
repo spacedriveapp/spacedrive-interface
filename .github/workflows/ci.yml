@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  typescript:
+    name: Typecheck, lint and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun
+
+      # apps/tauri's project references cover packages/interface and
+      # packages/ts-client.
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Unit tests
+        run: bun run test
+
+      # sd-server serves this bundle, so it has to keep building.
+      - name: Build the web UI
+        working-directory: apps/web
+        run: bun run build
+
+  rust:
+    name: Rust (Tauri)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          restore-cache: "false"
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: tauri
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev libxdo-dev
+
+      - name: Rust formatting
+        run: cargo fmt --all -- --check
+
+      # tauri-build rewrites gen/schemas from the capability files during the
+      # desktop crate's build script, so clippy also regenerates them.
+      - name: Clippy
+        run: cargo clippy --locked -- -D warnings
+
+      # Key order in the schema files follows whether serde_json's
+      # preserve_order feature was unified into tauri-build, so the files are
+      # compared as parsed JSON rather than bytes. Only the schemas the Linux
+      # build writes are checked; macOS-schema.json is written on macOS only.
+      - name: Fail on stale Tauri schemas
+        run: |
+          stale=0
+          for file in $(git diff --name-only -- apps/tauri/src-tauri/gen/schemas); do
+            if ! python3 -c '
+          import json, subprocess, sys
+          path = sys.argv[1]
+          committed = json.loads(subprocess.check_output(["git", "show", "HEAD:" + path]))
+          with open(path) as f:
+              generated = json.load(f)
+          sys.exit(0 if committed == generated else 1)
+          ' "$file"; then
+              echo "::error file=$file::$file is out of date."
+              stale=1
+            fi
+          done
+          if [ "$stale" = 1 ]; then
+            echo "::error::Tauri schemas are out of date. Run 'cargo check -p spacedrive' and commit apps/tauri/src-tauri/gen/schemas."
+            exit 1
+          fi
+
+      - name: Unit tests
+        run: cargo test --locked
+
+  # The mobile core links all of sd-core from the pinned spacedrive commit.
+  # It only needs to keep compiling while mobile is frozen.
+  mobile-core:
+    name: Mobile core (check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          restore-cache: "false"
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: mobile-core
+
+      - name: Check sd-mobile-core
+        run: cargo check --locked -p sd-mobile-core

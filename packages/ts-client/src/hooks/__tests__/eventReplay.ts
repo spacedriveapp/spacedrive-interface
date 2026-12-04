@@ -61,7 +61,7 @@ export function createMockClient(initialData: any) {
 	let currentLibraryId = "test-library-id";
 
 	const client = {
-		execute: async (wireMethod: string, input: any) => {
+		execute: async (_wireMethod: string, _input: any) => {
 			// Return initial query response
 			return initialData;
 		},

@@ -107,11 +107,17 @@ fn main() {
 		}
 	}
 
-	// tauri_build fails when an externalBin is missing, which is the state of
-	// every `cargo check` or `cargo clippy` that never built the sidecars.
-	// Drop the missing ones from the config for those builds so the workspace
-	// still type-checks; a bundle always runs the sidecar build first, and the
-	// release workflow checks both binaries are in the app.
+	// tauri_build fails when an externalBin or a resource is missing, which is
+	// the state of every `cargo check` or `cargo clippy` that never built the
+	// sidecars. Drop the missing ones from the config for those builds so the
+	// workspace still type-checks; a bundle always runs the sidecar build
+	// first, and the release workflow checks both binaries are in the app.
+	let mut config: serde_json::Value = std::env::var("TAURI_CONFIG")
+		.ok()
+		.and_then(|raw| serde_json::from_str(&raw).ok())
+		.unwrap_or_else(|| serde_json::json!({}));
+	let mut config_changed = false;
+
 	let missing: Vec<&str> = sidecars
 		.into_iter()
 		.filter(|name| {
@@ -132,11 +138,34 @@ fn main() {
 			.filter(|name| !missing.contains(name))
 			.map(|name| format!("../../../target/release/{name}"))
 			.collect();
-		let mut config: serde_json::Value = std::env::var("TAURI_CONFIG")
-			.ok()
-			.and_then(|raw| serde_json::from_str(&raw).ok())
-			.unwrap_or_else(|| serde_json::json!({}));
 		config["bundle"]["externalBin"] = serde_json::json!(present);
+		config_changed = true;
+	}
+
+	// The videos extension is copied from the spacedrive checkout by the
+	// sidecar script. TAURI_CONFIG is a JSON merge patch, so null removes a
+	// resource entry.
+	let extension_resources = [
+		"extensions/videos/manifest.json",
+		"extensions/videos/videos.wasm",
+	];
+	println!("cargo:rerun-if-changed=extensions/videos");
+	let missing_resources: Vec<&str> = extension_resources
+		.into_iter()
+		.filter(|path| !std::path::Path::new(&manifest_dir).join(path).exists())
+		.collect();
+	if !missing_resources.is_empty() {
+		println!(
+			"cargo:warning={} not found; building without the videos extension. Run `bun run daemon:sidecar` before bundling.",
+			missing_resources.join(", ")
+		);
+		for path in missing_resources {
+			config["bundle"]["resources"][path] = serde_json::Value::Null;
+		}
+		config_changed = true;
+	}
+
+	if config_changed {
 		std::env::set_var("TAURI_CONFIG", config.to_string());
 	}
 

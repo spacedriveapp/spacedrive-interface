@@ -24,11 +24,11 @@ tauri-plugin-updater = "2.0"
 # Core bridge
 sd-tauri-core = { path = "../sd-tauri-core" }
 
-# Sidecar tree layout (shared with the daemon)
-sd-sidecar-path = { path = "../../../crates/sidecar-path" }
-sd-extension-ui = { path = "../../../crates/extension-ui" }
-sd-pvcache = { path = "../../../crates/pvcache" }
-sd-utils = { path = "../../../crates/utils" }
+# Shared with the daemon, from spacedriveapp/spacedrive at the workspace rev
+sd-sidecar-path = { workspace = true }
+sd-extension-ui = { workspace = true }
+sd-pvcache = { workspace = true }
+sd-utils = { workspace = true }
 image = { workspace = true }
 
 # File opening

@@ -12,7 +12,6 @@
  */
 
 import { Popover } from "@spacedrive/primitives";
-import clsx from "clsx";
 import React, { useEffect, useRef } from "react";
 
 import { usePopover } from "../hooks/usePopover";

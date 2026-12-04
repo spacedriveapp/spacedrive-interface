@@ -19,7 +19,7 @@ Pod::Spec.new do |s|
   s.source_files = "**/*.{h,m,mm,swift,hpp,cpp}"
 
   # Build Rust library automatically before compilation
-  # Commented out - use `cargo xtask build-mobile` to build manually
+  # Commented out - use apps/mobile/scripts/build-core.sh to build manually
   # s.script_phase = {
   #   :name => "Build Spacedrive Mobile Core",
   #   :script => "exec \"${PODS_TARGET_SRCROOT}/build-rust.sh\"",

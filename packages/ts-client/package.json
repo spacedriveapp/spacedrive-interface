@@ -41,8 +41,8 @@
 	"scripts": {
 		"build": "tsc",
 		"dev": "tsc --watch",
-		"test": "jest",
-		"generate-types": "cargo run --bin generate_typescript_types --manifest-path ../../core/Cargo.toml"
+		"test": "bun test src/__tests__ src/hooks/__tests__/useJobs src/hooks/__tests__/useNormalizedQueryRefresh",
+		"generate-types": "bash -c 'out=\"$(pwd)/src/generated\" && cd \"$(../../scripts/core.sh dir)\" && cargo run --bin generate_typescript_types && cp packages/ts-client/src/generated/types.ts \"$out/types.ts\"'"
 	},
 	"keywords": [
 		"spacedrive",

@@ -92,7 +92,7 @@ export function DragSelect({ children, files, scrollRef }: DragSelectProps) {
 					throttleTime: isChrome ? 30 : 10000,
 					threshold: 0,
 				}}
-				onDragStart={(e) => {
+				onDragStart={() => {
 					isDragSelecting.current = true;
 				}}
 				onSelect={(e) => {

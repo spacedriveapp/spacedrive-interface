@@ -43,7 +43,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build mobile Rust core
-        run: cargo xtask build-mobile
+        run: ./apps/mobile/scripts/build-core.sh
 
       - name: Expo prebuild
         working-directory: apps/mobile
@@ -167,7 +167,7 @@ jobs:
       - name: Build mobile Rust core
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
-        run: cargo xtask build-mobile
+        run: ./apps/mobile/scripts/build-core.sh
 
       - name: Expo prebuild
         working-directory: apps/mobile

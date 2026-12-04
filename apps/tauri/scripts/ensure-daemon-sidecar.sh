@@ -7,11 +7,18 @@
 # such as x86_64-apple-darwin on an Apple silicon runner ships binaries the
 # target Mac can run. Cargo makes the rebuild a fast no-op when nothing
 # changed, so running this every time is cheap.
+#
+# They come from the spacedrive checkout scripts/core.sh names, at the commit
+# the Rust crates pin. The build runs inside that checkout so its toolchain
+# file and generated .cargo/config.toml (native dependencies) apply, and
+# writes into this repository's target directory.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-target_dir="${CARGO_TARGET_DIR:-../../target}"
+core_dir="$(../../scripts/core.sh dir)"
+mkdir -p "${CARGO_TARGET_DIR:-../../target}"
+target_dir="$(cd "${CARGO_TARGET_DIR:-../../target}" && pwd)"
 host="$(rustc -vV | sed -n 's/^host: //p')"
 triple="${CARGO_BUILD_TARGET:-${TAURI_ENV_TARGET_TRIPLE:-$host}}"
 sidecars=(sd-daemon sd-cli)
@@ -28,9 +35,9 @@ build() {
 		out="$target_dir/release"
 		args=()
 	fi
-	cargo build --release --manifest-path ../../Cargo.toml \
+	(cd "$core_dir" && cargo build --release --target-dir "$target_dir" \
 		-p sd-core -p sd-cli --bin sd-daemon --bin sd-cli ${args[@]+"${args[@]}"} \
-		${SD_DAEMON_FEATURES:+--features "$SD_DAEMON_FEATURES"}
+		${SD_DAEMON_FEATURES:+--features "$SD_DAEMON_FEATURES"})
 	mkdir -p "$target_dir/release"
 	for bin in "${sidecars[@]}"; do
 		cp "$out/$bin$ext" "$target_dir/release/$bin-$1$ext"
@@ -52,3 +59,8 @@ fi
 for bin in "${sidecars[@]}"; do
 	echo "sidecar ready: $target_dir/release/$bin-$triple$ext"
 done
+
+# The app bundles the videos extension from the same commit as its daemon.
+mkdir -p src-tauri/extensions/videos
+cp "$core_dir/extensions/videos/manifest.json" "$core_dir/extensions/videos/videos.wasm" src-tauri/extensions/videos/
+echo "extension ready: src-tauri/extensions/videos"

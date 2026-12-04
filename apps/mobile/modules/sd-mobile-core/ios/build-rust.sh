@@ -26,7 +26,6 @@ if [ "${CLEAN_AWS_LC:-0}" = "1" ]; then
     rm -rf target/aarch64-apple-ios-sim/release/build/aws-lc-sys-* || true
 fi
 
-# Run xtask to build mobile libraries
-cargo xtask build-mobile
+./apps/mobile/scripts/build-core.sh
 
 echo "Rust libraries built successfully"

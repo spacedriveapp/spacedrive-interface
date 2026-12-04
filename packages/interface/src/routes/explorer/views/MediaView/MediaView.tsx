@@ -284,8 +284,8 @@ export function MediaView() {
 			return undefined;
 
 		// Convert row indices to item indices
-		let firstItemIndex = firstRowIndex * columns;
-		let lastItemIndex = Math.min(
+		const firstItemIndex = firstRowIndex * columns;
+		const lastItemIndex = Math.min(
 			lastRowIndex * columns + columns,
 			files.length - 1,
 		);

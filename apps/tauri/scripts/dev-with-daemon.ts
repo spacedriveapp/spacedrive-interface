@@ -21,10 +21,18 @@ const __dirname = dirname(__filename);
 // Detect Platform
 const IS_WIN = platform() === 'win32';
 
-// Paths relative to this script (apps/tauri/scripts/)
 // Script is at: PROJECT_ROOT/apps/tauri/scripts/
-// So PROJECT_ROOT is: ../../../
 const PROJECT_ROOT = resolve(__dirname, '../../../');
+
+// The daemon is built from the spacedrive checkout scripts/core.sh names (the
+// commit the Rust crates pin, or SD_CORE_DIR), into this repository's target
+// directory.
+function getCoreDir(): string {
+	return execSync(`bash "${join(PROJECT_ROOT, 'scripts/core.sh')}" dir`, {
+		encoding: 'utf8',
+		stdio: ['ignore', 'pipe', 'inherit']
+	}).trim();
+}
 
 // Resolve target directory from Cargo config (supports custom target-dir)
 function getCargoTargetDir(): string {
@@ -41,8 +49,9 @@ function getCargoTargetDir(): string {
 	}
 }
 
+const TARGET_DIR = getCargoTargetDir();
 const BIN_NAME = IS_WIN ? 'sd-daemon.exe' : 'sd-daemon';
-const DAEMON_BIN = join(getCargoTargetDir(), 'debug', BIN_NAME);
+const DAEMON_BIN = join(TARGET_DIR, 'debug', BIN_NAME);
 
 const DAEMON_PORT = 6969;
 const DAEMON_ADDR = `127.0.0.1:${DAEMON_PORT}`;
@@ -105,17 +114,22 @@ async function main() {
 		);
 		startedDaemon = false;
 	} else {
+		const coreDir = getCoreDir();
 		console.log('Building daemon (dev profile)...');
-		console.log('Project root:', PROJECT_ROOT);
+		console.log('Spacedrive checkout:', coreDir);
 		console.log('Daemon binary:', DAEMON_BIN);
 
 		// Build daemon
 		// On Windows, the binary target name is still just "sd-daemon" (Cargo handles the .exe)
-		const build = spawn('cargo', ['build', '--bin', 'sd-daemon'], {
-			cwd: PROJECT_ROOT,
-			stdio: 'inherit',
-			shell: IS_WIN // shell: true is often needed on Windows for spawn to work correctly
-		});
+		const build = spawn(
+			'cargo',
+			['build', '--bin', 'sd-daemon', '--target-dir', TARGET_DIR],
+			{
+				cwd: coreDir,
+				stdio: 'inherit',
+				shell: IS_WIN // shell: true is often needed on Windows for spawn to work correctly
+			}
+		);
 
 		await new Promise<void>((resolve, reject) => {
 			build.on('exit', (code) => {
@@ -137,11 +151,11 @@ async function main() {
 			throw new Error(`Daemon binary not found at: ${DAEMON_BIN}`);
 		}
 
-		const depsLibPath = join(PROJECT_ROOT, 'apps/.deps/lib');
-		const depsBinPath = join(PROJECT_ROOT, 'apps/.deps/bin');
+		const depsLibPath = join(coreDir, 'apps/.deps/lib');
+		const depsBinPath = join(coreDir, 'apps/.deps/bin');
 
 		daemonProcess = spawn(DAEMON_BIN, ['--data-dir', DATA_DIR], {
-			cwd: PROJECT_ROOT,
+			cwd: coreDir,
 			stdio: ['ignore', 'pipe', 'pipe'],
 			env: {
 				...process.env,
